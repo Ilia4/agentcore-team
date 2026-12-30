@@ -1,12 +1,5 @@
+/target/
 .env*
-node_modules/
-dist/
-target/
-build/
-managed_components/
-sdkconfig
-sdkconfig.old
-__pycache__/
 *.db
 *.sqlite*
 *.log

@@ -1,24 +1,43 @@
 # AgentCore Team
 
-Локальный оркестратор разработки на Rust для Codex CLI и Qwen через OpenCode. Проект рассчитан на Windows с WSL2, RTX 4060 и 16 ГБ RAM.
+Локальный CLI для управления задачами AI-агентов. Codex CLI помогает разложить запрос на задачи, оператор проверяет план и импортирует его в SQLite. Готовую к работе задачу можно передать Qwen через OpenCode. Результат принимает человек.
 
-SQLite-доска и CLI управляют проектами, задачами, зависимостями, попытками и ручной приёмкой. На Windows доступны запуск задачи Qwen через OpenCode и планирование через Codex CLI. Команды доски выводят JSON, а адаптеры — JSONL.
+**Rust · SQLite · Codex CLI · OpenCode · Qwen**
+
+## Что реализовано
+
+В версии 0.1.0 работают доска задач, зависимости, ручная приёмка и два адаптера для Windows. На Linux и macOS доступны команды доски. Для работы с ней достаточно Rust и SQLite, который собирается вместе с приложением.
+
+Например, задачу на интеграционные тесты можно поставить в зависимость от реализации API. Пока ревьюер не принял реализацию, тесты остаются заблокированы. При выдаче задачи агенту доска сохраняет номер попытки и срок аренды. Если задачу уже передали другому исполнителю, запоздалый отчёт предыдущей попытки не закроет её.
+
+| Задача | Где смотреть |
+| --- | --- |
+| Проверить, как устроена выдача задач и продление аренды | [Доска](src/board.rs) и [тесты переходов состояний](tests/board.rs) |
+| Разобраться, как проверяется план до записи в SQLite | [Валидация](src/plan.rs) и [тесты атомарного импорта](tests/gpt_board.rs) |
+| Посмотреть, как приложение контролирует процессы Windows | [Управление процессами](src/qwen/windows.rs) и [события OpenCode](src/qwen/events.rs) |
+| Изучить структуру данных | [Миграции SQLite](migrations) |
+
+## Границы текущей версии
+
+Проект в разработке. Импорт плана создаёт задачи. Выбор исполнителя, проверка изменений и применение результата к рабочему дереву остаются за оператором. В архитектурном документе описаны и будущие этапы. Замеры в отчётах относятся к конкретной конфигурации тестовой машины.
 
 ## Быстрый запуск
 
 В PowerShell из каталога `agentcore-team` с Rust и инструментами MSVC:
 
 ```powershell
+cargo test --locked
 cargo build --locked --release
 $app = '.\target\release\agentcore-team.exe'
+$db = Join-Path $env:TEMP (New-Guid).ToString()
 & $app --version
-& $app project create 'Demo'
-& $app task create 1 'Подготовить API' --profile developer --priority 10 --path 'src/api' --acceptance 'Тесты API проходят'
-& $app task confirm 1
-& $app task claim 1 --agent qwen --lease-seconds 300
-& $app task submit 1 --attempt 1 --agent qwen --report 'Тесты API прошли'
-& $app task review 1 --attempt 1 --decision approve
-& $app task history 1
+& $app --db $db project create 'Demo'
+& $app --db $db task create 1 'Подготовить API' --profile developer --priority 10 --path 'src/api' --acceptance 'Тесты API проходят'
+& $app --db $db task confirm 1
+& $app --db $db task claim 1 --agent qwen --lease-seconds 300
+& $app --db $db task submit 1 --attempt 1 --agent qwen --report 'Тесты API прошли'
+& $app --db $db task review 1 --attempt 1 --decision approve
+& $app --db $db task history 1
 ```
 
 Числа в примере относятся к новой базе. При наличии данных подставьте ID из ответа `create` и поколение из ответа `claim`. Пустая очередь возвращает `null`.
